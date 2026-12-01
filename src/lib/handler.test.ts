@@ -8,7 +8,7 @@ import type { ModelOutput, RiffOutput } from "./schema";
 
 const output: ModelOutput = {
   titles: [{ title: "Rain Over Bandra", angle: "Place-led" }],
-  description: "First rain.",
+  description: { hook: "First rain.", body: "", credits: [], subscribe: "" },
   hashtags: ["monsoon"],
   thumbnailText: ["FIRST RAIN"],
 };

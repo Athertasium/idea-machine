@@ -39,7 +39,8 @@ Open http://localhost:3000. Tip: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the topic b
 | Variable | Required | Default |
 | --- | --- | --- |
 | `NVIDIA_API_KEY` | one of the two keys | – (get one at build.nvidia.com) |
-| `NVIDIA_MODEL` | no | `nvidia/nemotron-3.5-bolt-e4b` |
+| `NVIDIA_MODEL` | no | `nvidia/nemotron-3.5-lightning-30b-a3b` ([why](docs/model-choice.md)) |
+| `NVIDIA_REASONING_EFFORT` | no | unset (thinking off) |
 | `ANTHROPIC_API_KEY` | one of the two keys | – (used only if no NVIDIA key) |
 | `ANTHROPIC_MODEL` | no | `claude-sonnet-5-5` |
 
@@ -54,6 +55,7 @@ Open http://localhost:3000. Tip: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the topic b
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generate Next route types, then `tsc --noEmit` |
 | `npm run smoke` | Check the NVIDIA key against the live endpoint |
+| `npm run eval` | Compare models/settings on fixed topics, writes `docs/model-eval.md` |
 
 ## How it works
 
@@ -69,7 +71,10 @@ Browser form ──POST /api/generate {topic, kind, vibe}──▶ Route handler
 
 - The API key stays on the server; the browser only talks to `/api/generate`.
 - The model is asked for JSON matching a schema, and the reply is validated with zod, so there's
-  no fragile text parsing. Typical response time with Nemotron is about 4–5 s.
+  no fragile text parsing. The description comes back as parts (hook, body, credits, CTA) and
+  is laid out in code, so the format can't drift. Typical response time is 5–10 s.
+- The model and settings were chosen by comparing outputs side by side, not by guesswork:
+  see [docs/model-choice.md](docs/model-choice.md).
 - Topic text is fenced and the system prompt treats it as data, not instructions.
 - Upstream errors are mapped to friendly messages; details are logged server-side only.
 - Release links are untrusted input: they're size-capped, decompressed with a byte limit and

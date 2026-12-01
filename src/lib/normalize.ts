@@ -48,6 +48,28 @@ function toTitleIdea(raw: { title: string; angle: string }): TitleIdea {
   };
 }
 
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/**
+ * Join the description parts into YouTube's usual layout. The "Credits:" block
+ * is what the release builder's splitDescription() looks for.
+ */
+export function composeDescription(parts: ModelOutput["description"]): string {
+  const credits = parts.credits
+    .map((c) => ({ role: oneLine(c.role).replace(/:$/, ""), name: oneLine(c.name) }))
+    .filter((c) => c.role && c.name)
+    .slice(0, 6)
+    .map((c) => `${c.role}: ${c.name}`);
+  return [
+    oneLine(parts.hook),
+    parts.body.trim(),
+    credits.length ? `Credits:\n${credits.join("\n")}` : "",
+    oneLine(parts.subscribe),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 /** Enforce counts, lengths and formatting the model may not respect. */
 export function normalizeIdeas(output: ModelOutput): Ideas {
   const titles = uniqueBy(output.titles.map(toTitleIdea), (t) => t.title.toLowerCase()).slice(
@@ -62,7 +84,7 @@ export function normalizeIdeas(output: ModelOutput): Ideas {
     (t) => t.toLowerCase(),
   ).slice(0, LIMITS.thumbnailCount);
 
-  const description = output.description.trim().slice(0, LIMITS.descriptionMax);
+  const description = composeDescription(output.description).slice(0, LIMITS.descriptionMax);
 
   if (titles.length === 0 || !description) {
     throw new Error("The model returned empty results.");

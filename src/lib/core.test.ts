@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { formatIdeasAsText } from "./format";
-import { cleanHashtags, normalizeIdeas, toHashtag } from "./normalize";
+import { cleanHashtags, composeDescription, normalizeIdeas, toHashtag } from "./normalize";
+import { splitDescription } from "./release";
 import { buildRiffPrompt, buildUserPrompt, RIFF_SYSTEM_PROMPT, SYSTEM_PROMPT } from "./prompt";
 import { combineLimiters, createRateLimiter } from "./rate-limit";
 import { generateInputSchema, LIMITS, type ModelOutput } from "./schema";
+
+/** Description with only a hook, which composes to just that text. */
+const desc = (hook: string): ModelOutput["description"] => ({ hook, body: "", credits: [], subscribe: "" });
 
 const sampleOutput = (overrides: Partial<ModelOutput> = {}): ModelOutput => ({
   titles: [
@@ -11,7 +15,7 @@ const sampleOutput = (overrides: Partial<ModelOutput> = {}): ModelOutput => ({
     { title: "driving home at 3am", angle: "Duplicate" },
     { title: "x".repeat(70), angle: "Long" },
   ],
-  description: "  A night drive.  ",
+  description: desc("  A night drive.  "),
   hashtags: ["synthwave", "#Synthwave", "##night drive!", "  ", "#retro"],
   thumbnailText: ["3AM", "3am", "NO WAY BACK"],
   ...overrides,
@@ -137,7 +141,33 @@ describe("normalizeIdeas", () => {
 
   it("throws on empty results", () => {
     expect(() => normalizeIdeas(sampleOutput({ titles: [] }))).toThrow(/empty/);
-    expect(() => normalizeIdeas(sampleOutput({ description: "   " }))).toThrow(/empty/);
+    expect(() => normalizeIdeas(sampleOutput({ description: desc("   ") }))).toThrow(/empty/);
+  });
+});
+
+describe("composeDescription", () => {
+  it("lays out hook, body, credits and CTA so the release builder can split credits", () => {
+    const text = composeDescription({
+      hook: " Some roads only make sense at 3am.\nThis is one. ",
+      body: "Warm synths.\nA steady pulse.",
+      credits: [
+        { role: "Music:", name: " [artist] " },
+        { role: "", name: "dropped" },
+        { role: "Visuals", name: "[studio]" },
+      ],
+      subscribe: "Subscribe for more night drives.",
+    });
+    expect(text).toBe(
+      "Some roads only make sense at 3am. This is one.\n\nWarm synths.\nA steady pulse.\n\nCredits:\nMusic: [artist]\nVisuals: [studio]\n\nSubscribe for more night drives.",
+    );
+    expect(splitDescription(text).credits).toEqual([
+      { role: "Music", name: "[artist]" },
+      { role: "Visuals", name: "[studio]" },
+    ]);
+  });
+
+  it("omits the credits block when there are none", () => {
+    expect(composeDescription({ hook: "Hi.", body: "", credits: [], subscribe: "" })).toBe("Hi.");
   });
 });
 

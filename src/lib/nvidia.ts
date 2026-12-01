@@ -3,7 +3,8 @@ import type { StructuredClient } from "./ai";
 import { ConfigError, ProviderError } from "./errors";
 
 export const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
-export const DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-bolt-e4b";
+/** Picked by scripts/eval-models.ts: most creative of the fast models (see docs/model-eval.md). */
+export const DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 const TIMEOUT_MS = 40_000;
 
 const completionSchema = z.object({
@@ -32,10 +33,31 @@ export function parseCompletion<T>(body: unknown, schema: z.ZodType<T>): T | nul
   return output.success ? output.data : null;
 }
 
+export interface NvidiaOptions {
+  /** Overrides the per-request temperature (used by evals to sweep settings). */
+  temperature?: number;
+  /** Model-specific extras, e.g. chat_template_kwargs or reasoning_effort. */
+  extraBody?: Readonly<Record<string, unknown>>;
+  timeoutMs?: number;
+}
+
+/**
+ * Sensible per-model defaults. Nemotron's "thinking" adds seconds without
+ * improving short creative copy, so it's off unless asked for.
+ */
+export function defaultNvidiaOptions(model: string, reasoningEffort?: string): NvidiaOptions {
+  if (reasoningEffort) return { extraBody: { reasoning_effort: reasoningEffort } };
+  if (model.startsWith("nvidia/nemotron")) {
+    return { extraBody: { chat_template_kwargs: { enable_thinking: false } } };
+  }
+  return {};
+}
+
 export function createNvidiaClient(
   apiKey = process.env.NVIDIA_API_KEY,
   model = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL,
   fetchImpl: typeof fetch = fetch,
+  options: NvidiaOptions = defaultNvidiaOptions(model, process.env.NVIDIA_REASONING_EFFORT || undefined),
 ): StructuredClient {
   if (!apiKey) {
     throw new ConfigError("NVIDIA_API_KEY is not set on the server.");
@@ -55,18 +77,17 @@ export function createNvidiaClient(
           { role: "system", content: request.system },
           { role: "user", content: request.user },
         ],
-        temperature: request.temperature ?? 0.7,
+        temperature: options.temperature ?? request.temperature ?? 0.7,
         top_p: 0.95,
         max_tokens: request.maxTokens ?? 2048,
         stream: false,
-        // Thinking adds latency and tokens; structured output keeps quality high enough.
-        chat_template_kwargs: { enable_thinking: false },
         response_format: {
           type: "json_schema",
           json_schema: { name: request.name, schema: z.toJSONSchema(request.schema) },
         },
+        ...options.extraBody,
       }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS),
     });
 
     if (!res.ok) {

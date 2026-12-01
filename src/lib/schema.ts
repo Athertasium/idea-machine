@@ -57,7 +57,13 @@ export const modelOutputSchema = z.object({
       angle: z.string(),
     }),
   ),
-  description: z.string(),
+  /** Asked for in parts so the layout (hook, body, credits, CTA) can't be skipped; joined in normalize. */
+  description: z.object({
+    hook: z.string(),
+    body: z.string(),
+    credits: z.array(z.object({ role: z.string(), name: z.string() })),
+    subscribe: z.string(),
+  }),
   hashtags: z.array(z.string()),
   thumbnailText: z.array(z.string()),
 });

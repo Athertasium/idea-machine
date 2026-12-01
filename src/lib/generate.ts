@@ -64,7 +64,7 @@ export async function generateIdeas(input: GenerateInput, client: StructuredClie
     system: SYSTEM_PROMPT,
     user: buildUserPrompt(input),
     schema: modelOutputSchema,
-    temperature: 0.7,
+    temperature: 0.9,
   });
   if (!output) {
     throw new Error("The model did not return usable JSON.");
@@ -78,7 +78,7 @@ export async function generateRiffs(input: RiffInput, client: StructuredClient):
     system: RIFF_SYSTEM_PROMPT,
     user: buildRiffPrompt(input),
     schema: riffOutputSchema,
-    temperature: 0.9,
+    temperature: 1.0,
     maxTokens: 800,
   });
   if (!output) {

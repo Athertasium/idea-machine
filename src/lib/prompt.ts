@@ -16,12 +16,16 @@ You write metadata that earns the click without lying: specific, vivid, honest t
 Titles:
 - ${LIMITS.titleCount} options, each a clearly different angle (e.g. emotional hook, curiosity, keyword-led, quote-style, minimal/artful, "official" format).
 - Aim for under ${LIMITS.titleSoftMax} characters. Title Case. No ALL CAPS, at most one emoji across all titles, never add years or dates unless the topic has them.
-- Sound like a person wrote it, not a list of keywords.
-  Good: "The Light Answered Back" · "3AM, and the City Still Smells Like You"
-  Bad: "Lighthouse Sci-Fi Short Film Mystery Signal" · "Leg Day Anthem Trap Beat"
+- Sound like a person wrote it, not a list of keywords. Style examples from unrelated releases (never reuse them):
+  Good: "The Orchard Kept Our Secrets" · "Nobody Told the Tide" · "Last Bus to Nowhere"
+  Bad: "Orchard Folk Song Acoustic Mystery Track" · "Ocean Ambient Music Video Official"
 - angle: 2-4 words naming the approach of that title.
 
-Description: 120-220 words. The first two lines are the preview viewers see before expanding, so they must work alone (do not write "...more" yourself). Then a short paragraph about the work, a "Credits" block with placeholder lines like "Music: [artist]" in brackets for the studio to fill, and a closing call to subscribe. Plain text, line breaks allowed, no markdown.
+Description, as separate fields (plain text, no markdown):
+- hook: two sentences that work alone; this is the preview shown before "more". Don't write "...more".
+- body: 4-6 sentences (90-130 words) with concrete sensory detail about the work and what it feels like.
+- credits: 3-4 entries, role plus a [placeholder] name, e.g. { "role": "Music", "name": "[artist]" }.
+- subscribe: one line inviting viewers to subscribe, in the release's voice.
 
 Hashtags: ${LIMITS.hashtagMin}-${LIMITS.hashtagMax}, lowercase, each starting with #, no spaces.
 - Only tags people genuinely search on YouTube: real, correctly spelled words or well-established tags (#lofi, #synthwave, #shortfilm, #scifi).

@@ -2,13 +2,24 @@ import { describe, expect, it, vi } from "vitest";
 import { ConfigError, isTimeoutError, ProviderError } from "./errors";
 import { createDefaultClient } from "./generate";
 import { createGenerateHandler } from "./handler";
-import { createNvidiaClient, extractJson, NVIDIA_URL, parseCompletion } from "./nvidia";
+import {
+  createNvidiaClient,
+  defaultNvidiaOptions,
+  extractJson,
+  NVIDIA_URL,
+  parseCompletion,
+} from "./nvidia";
 import { createRateLimiter } from "./rate-limit";
 import { modelOutputSchema } from "./schema";
 
 const output = {
   titles: [{ title: "Rain on Tin Roofs", angle: "Imagery" }],
-  description: "Lo-fi for wet afternoons.",
+  description: {
+    hook: "Lo-fi for wet afternoons.",
+    body: "Rain on tin.",
+    credits: [{ role: "Music", name: "[artist]" }],
+    subscribe: "Subscribe.",
+  },
   hashtags: ["#lofi"],
   thumbnailText: ["RAIN"],
 };
@@ -75,6 +86,27 @@ describe("createNvidiaClient", () => {
       { role: "system", content: "SYSTEM" },
       { role: "user", content: "<topic>rainy lo-fi</topic>" },
     ]);
+  });
+
+  it("applies per-model options: temperature override and extra body fields", async () => {
+    const fetchImpl = fakeFetch(completion(JSON.stringify(output)));
+    const client = createNvidiaClient("k", "other/model", fetchImpl, {
+      temperature: 1.1,
+      extraBody: { reasoning_effort: "low" },
+    });
+    await client(request);
+    const body = JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body));
+    expect(body.temperature).toBe(1.1);
+    expect(body.reasoning_effort).toBe("low");
+    expect(body.chat_template_kwargs).toBeUndefined();
+  });
+
+  it("defaultNvidiaOptions turns Nemotron thinking off unless an effort is set", () => {
+    expect(defaultNvidiaOptions("nvidia/nemotron-3.5-lightning-30b-a3b")).toEqual({
+      extraBody: { chat_template_kwargs: { enable_thinking: false } },
+    });
+    expect(defaultNvidiaOptions("moonshotai/kimi-k3.1-pro")).toEqual({});
+    expect(defaultNvidiaOptions("any/model", "high")).toEqual({ extraBody: { reasoning_effort: "high" } });
   });
 
   it("throws ProviderError with the HTTP status on failure", async () => {
