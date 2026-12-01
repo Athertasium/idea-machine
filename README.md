@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Idea Machine
 
-## Getting Started
+Describe a new song or short film, and Idea Machine writes the YouTube copy for it with Claude:
 
-First, run the development server:
+- **6 titles**, each from a different angle (emotional hook, keyword-led, quote-style, …), with a
+  length meter that flags titles YouTube will likely truncate (~60 chars)
+- **A description**: preview lines that work above "…more", a short paragraph, a credits block
+  with `[placeholders]`, and a subscribe line
+- **8–15 hashtags**, cleaned up and de-duplicated
+- **3 thumbnail text lines**
+- Copy buttons on everything, plus **Copy everything** as one block
+
+Built for The Moon Devs Studio Tool brief (Track 2: Idea machine).
+
+## Run locally
 
 ```bash
+npm install
+cp .env.example .env.local   # then paste your ANTHROPIC_API_KEY
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Tip: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the topic box submits.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Required | Default |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | yes | – |
+| `ANTHROPIC_MODEL` | no | `claude-sonnet-5-5` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm test` | Unit tests (Vitest) |
+| `npm run coverage` | Tests with coverage (80% threshold) |
+| `npm run lint` | ESLint |
 
-To learn more about Next.js, take a look at the following resources:
+## How it works
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+Browser form ──POST /api/generate {topic, kind, vibe}──▶ Route handler
+                                                         ├─ rate limit (10/min per IP)
+                                                         ├─ zod-validate input
+                                                         ├─ Claude messages.parse + zod output schema
+                                                         ├─ normalize: dedupe, cap counts, fix #tags, measure titles
+                                                         └─ { success, data, error }
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- The API key stays on the server; the browser only talks to `/api/generate`.
+- Claude returns structured JSON validated by a zod schema, so there's no fragile text parsing.
+- Topic text is fenced and the system prompt treats it as data, not instructions.
+- Upstream errors are mapped to friendly messages; details are logged server-side only.
 
-## Deploy on Vercel
+Code map: `src/lib` holds the logic (schema, prompt, normalize, rate limit, handler), `src/components`
+the UI, and `src/app/api/generate/route.ts` wires them together.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploy (Vercel)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Push to GitHub and import the repo in Vercel.
+2. Add `ANTHROPIC_API_KEY` under Project → Settings → Environment Variables.
+3. Deploy.
+
+## What's next
+
+- Stream results so titles appear while the description is still being written
+- Language selector and tone presets (cinematic, lo-fi, hype)
+- History saved in localStorage, plus "more like this" on a single title
+- Chapter/timestamp template for longer films
