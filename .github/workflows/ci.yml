@@ -18,9 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -30,8 +30,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # next typegen creates the global route types (LayoutProps etc.) that tsc needs.
       - name: Type-check
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: Unit tests (coverage >= 80%)
         run: npm run coverage

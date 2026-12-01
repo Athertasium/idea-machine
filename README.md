@@ -42,6 +42,8 @@ Open http://localhost:3000. Tip: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the topic b
 | `npm test` | Unit tests (Vitest) |
 | `npm run coverage` | Tests with coverage (80% threshold) |
 | `npm run lint` | ESLint |
+| `npm run typecheck` | Generate Next route types, then `tsc --noEmit` |
+| `npm run smoke` | Check the NVIDIA key against the live endpoint |
 
 ## How it works
 
