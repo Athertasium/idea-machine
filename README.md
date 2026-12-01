@@ -61,33 +61,51 @@ Open http://localhost:3000. Tip: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the topic b
 | `npm run smoke` | Check the NVIDIA key against the live endpoint |
 | `npm run eval` | Compare models/settings on fixed topics, writes `docs/model-eval.md` |
 
+## How I built it
+
+A Next.js + TypeScript app. The topic goes to a server route that calls NVIDIA Nemotron (Claude
+as a fallback), and zod validates both the input and the model's JSON. I ran a small eval to pick
+the model ([results](docs/model-eval.md), [reasoning](docs/model-choice.md)), wrote 122 unit tests
+and set up GitHub Actions CI and a Vercel deploy.
+
+Beyond the brief: riff on any title, a fresh take on one section with undo, English / Hindi /
+Hinglish, a YouTube feed preview, a shareable release page that lives entirely in the link, and
+recent history in the browser.
+
+**Tools used:** Claude Code, Next.js, TypeScript, Tailwind CSS, NVIDIA Nemotron API, Anthropic
+Claude API, Zod, Vitest, GitHub Actions, Vercel.
+
 ## How it works
 
 ```
-Browser form ──POST /api/generate {topic, kind, vibe}──▶ Route handler
-                                                         ├─ rate limit (10/min per IP)
-                                                         ├─ zod-validate input
-                                                         ├─ NVIDIA chat completions (json_schema) or Claude messages.parse
-                                                         ├─ zod-validate the model's JSON
-                                                         ├─ normalize: dedupe, cap counts, fix #tags, measure titles
-                                                         └─ { success, data, error }
+Browser ──POST /api/generate {topic, kind, vibe, language}──▶ Route handler
+        ──POST /api/riff     {…, title}                    ──▶   ├─ rate limit (20/min per IP, 100/min overall)
+        ──POST /api/section  {…, section, title, current}  ──▶   ├─ size-cap the body, zod-validate input
+                                                                ├─ NVIDIA chat completions (json_schema) or Claude messages.parse
+                                                                ├─ zod-validate the model's JSON
+                                                                ├─ normalize: dedupe, cap counts, fix #tags, measure titles
+                                                                └─ { success, data, error }
 ```
 
-- The API key stays on the server; the browser only talks to `/api/generate`.
+- All three routes share one handler, so they validate, limit and report errors the same way.
+- The API key stays on the server; the browser only talks to the `/api/*` routes.
 - The model is asked for JSON matching a schema, and the reply is validated with zod, so there's
   no fragile text parsing. The description comes back as parts (hook, body, credits, CTA) and
   is laid out in code, so the format can't drift. Typical response time is 5–10 s.
 - The model and settings were chosen by comparing outputs side by side, not by guesswork:
   see [docs/model-choice.md](docs/model-choice.md).
-- Topic text is fenced and the system prompt treats it as data, not instructions.
+- Topic, vibe, title and the current copy sent for a new take are fenced in tags, and the system
+  prompt treats them as data, not instructions.
+- History lives only in `localStorage` and is validated when read back, so an edited or
+  outdated entry is skipped instead of breaking the page.
 - Upstream errors are mapped to friendly messages; details are logged server-side only.
 - Release links are untrusted input: they're size-capped, decompressed with a byte limit and
   validated with zod. Players are built only from IDs parsed out of known hosts, links must be
   http(s), and covers must be https.
 
-Code map: `src/lib` holds the logic (schema, prompt, normalize, rate limit, handler, release
-codec), `src/components` the UI, `src/app/api/generate/route.ts` the API and `src/app/r/page.tsx`
-the release page.
+Code map: `src/lib` holds the logic (schema, prompt, normalize, section re-rolls, history, rate
+limit, handler, release codec) with its tests next to it, `src/components` the UI,
+`src/app/api/{generate,riff,section}/route.ts` the API and `src/app/r/page.tsx` the release page.
 
 ## Deploy (Vercel)
 
@@ -98,7 +116,6 @@ the release page.
 ## What's next
 
 - Stream results so titles appear while the description is still being written
-- Tone presets (cinematic, lo-fi, hype) and a hashtag spell-check pass
-- History saved in localStorage
-- Announce a release page to the studio's Discord (kept out on purpose to keep the tool focused)
-- Chapter/timestamp template for longer films
+- Title scoring beyond length: hook strength, keywords, curiosity
+- Tone presets (cinematic, lo-fi, hype)
+- A Discord bot that announces new uploads (kept out of this version to keep the tool focused)
