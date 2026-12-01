@@ -1,5 +1,7 @@
 # Idea Machine
 
+[![CI](https://github.com/Athertasium/idea-machine/actions/workflows/ci.yml/badge.svg)](https://github.com/Athertasium/idea-machine/actions/workflows/ci.yml)
+
 Describe a new song or short film, and Idea Machine writes the YouTube copy for it with an LLM
 (NVIDIA Nemotron by default, Claude as a fallback):
 
