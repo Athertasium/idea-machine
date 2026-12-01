@@ -16,7 +16,7 @@ type Status =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "done"; ideas: Ideas };
+  | { kind: "done"; ideas: Ideas; releaseKind: Kind; id: number };
 
 async function requestIdeas(payload: { topic: string; kind: Kind; vibe: string }): Promise<Ideas> {
   const res = await fetch("/api/generate", {
@@ -52,7 +52,7 @@ export function IdeaMachine() {
     }
     try {
       const ideas = await requestIdeas({ topic: trimmed, kind, vibe: vibe.trim() });
-      setStatus({ kind: "done", ideas });
+      setStatus({ kind: "done", ideas, releaseKind: kind, id: Date.now() });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Something went wrong.";
       setStatus({ kind: "error", message });
@@ -183,7 +183,9 @@ export function IdeaMachine() {
             </button>
           </div>
         )}
-        {status.kind === "done" && <Results ideas={status.ideas} />}
+        {status.kind === "done" && (
+          <Results key={status.id} ideas={status.ideas} kind={status.releaseKind} />
+        )}
       </div>
     </div>
   );
@@ -199,11 +201,12 @@ function EmptyState() {
         <br />
         <span className="text-ink">ready to paste.</span>
       </p>
-      <ol className="grid gap-3 font-mono text-xs uppercase tracking-[0.14em] text-ink-soft sm:grid-cols-4">
+      <ol className="grid gap-3 font-mono text-xs uppercase tracking-[0.14em] text-ink-soft sm:grid-cols-3">
         <li><span className="text-signal">A</span> Titles</li>
-        <li><span className="text-signal">B</span> Description</li>
-        <li><span className="text-signal">C</span> Hashtags</li>
-        <li><span className="text-signal">D</span> Thumbnail text</li>
+        <li><span className="text-signal">B</span> Feed preview</li>
+        <li><span className="text-signal">C</span> Description</li>
+        <li><span className="text-signal">D</span> Hashtags</li>
+        <li><span className="text-signal">E</span> Thumbnail text</li>
       </ol>
     </div>
   );

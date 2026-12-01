@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { formatIdeasAsText } from "@/lib/format";
-import { LIMITS, type Ideas, type TitleIdea } from "@/lib/schema";
+import { LIMITS, type Ideas, type Kind, type TitleIdea } from "@/lib/schema";
 import { CopyButton } from "./copy-button";
+import { FeedPreview } from "./feed-preview";
 
 function SectionHead({ index, title, action }: { index: string; title: string; action?: ReactNode }) {
   return (
@@ -50,7 +51,7 @@ function TitleRow({ idea, n }: { idea: TitleIdea; n: number }) {
   );
 }
 
-export function Results({ ideas }: { ideas: Ideas }) {
+export function Results({ ideas, kind }: { ideas: Ideas; kind: Kind }) {
   return (
     <div className="flex flex-col gap-12">
       <section aria-labelledby="titles-h">
@@ -66,8 +67,13 @@ export function Results({ ideas }: { ideas: Ideas }) {
         </ol>
       </section>
 
+      <section aria-label="Feed preview" className="rise" style={{ animationDelay: "200ms" }}>
+        <SectionHead index="B" title="Feed preview" />
+        <FeedPreview ideas={ideas} kind={kind} />
+      </section>
+
       <section aria-label="Description" className="rise" style={{ animationDelay: "240ms" }}>
-        <SectionHead index="B" title="Description" action={<CopyButton text={ideas.description} />} />
+        <SectionHead index="C" title="Description" action={<CopyButton text={ideas.description} />} />
         <p className="mt-4 whitespace-pre-line rounded-md bg-paper-raised p-5 text-[15px] leading-relaxed shadow-[var(--shadow)]">
           {ideas.description}
         </p>
@@ -76,7 +82,7 @@ export function Results({ ideas }: { ideas: Ideas }) {
       <div className="grid gap-12 md:grid-cols-[1.4fr_1fr]">
         <section aria-label="Hashtags" className="rise" style={{ animationDelay: "320ms" }}>
           <SectionHead
-            index="C"
+            index="D"
             title="Hashtags"
             action={<CopyButton text={ideas.hashtags.join(" ")} label="Copy all" />}
           />
@@ -91,7 +97,7 @@ export function Results({ ideas }: { ideas: Ideas }) {
 
         {ideas.thumbnailText.length > 0 && (
           <section aria-label="Thumbnail text" className="rise" style={{ animationDelay: "400ms" }}>
-            <SectionHead index="D" title="Thumbnail text" />
+            <SectionHead index="E" title="Thumbnail text" />
             <ul className="mt-4 flex flex-col gap-2">
               {ideas.thumbnailText.map((line) => (
                 <li
@@ -128,7 +134,11 @@ export function ResultsSkeleton() {
         </ul>
       </section>
       <section>
-        <SectionHead index="B" title="Description" />
+        <SectionHead index="B" title="Feed preview" />
+        <div className="skeleton mt-4 h-56 w-full" />
+      </section>
+      <section>
+        <SectionHead index="C" title="Description" />
         <div className="mt-4 flex flex-col gap-2">
           <div className="skeleton h-4 w-full" />
           <div className="skeleton h-4 w-11/12" />
