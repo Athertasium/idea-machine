@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { formatIdeasAsText } from "@/lib/format";
 import { LIMITS, type GenerateInput, type Ideas, type TitleIdea } from "@/lib/schema";
 import { CopyButton } from "./copy-button";
@@ -37,15 +37,38 @@ function LengthMeter({ length }: { length: number }) {
   );
 }
 
-function TitleRow({ idea, n, request }: { idea: TitleIdea; n: number; request: GenerateInput }) {
+interface TitleRowProps {
+  idea: TitleIdea;
+  original: TitleIdea;
+  n: number;
+  request: GenerateInput;
+  selected: boolean;
+  onSelect: () => void;
+  onUse: (idea: TitleIdea) => void;
+}
+
+function TitleRow({ idea, original, n, request, selected, onSelect, onUse }: TitleRowProps) {
   const { state, riff, close } = useRiff(request, idea.title);
+  const edited = idea.title !== original.title;
   return (
     <li
-      className="rise group grid grid-cols-[2rem_1fr_auto] items-start gap-x-3 gap-y-1 border-b border-rule py-4 last:border-b-0"
+      className={`rise group grid grid-cols-[2rem_1fr_auto] items-start gap-x-3 gap-y-1 border-b border-rule py-4 transition-colors duration-[var(--duration-fast)] last:border-b-0 ${
+        selected ? "-mx-3 rounded-md bg-paper-raised px-3" : ""
+      }`}
       style={{ animationDelay: `${n * 60}ms` }}
     >
-      <span className="font-mono text-sm text-ink-soft tabular-nums">{String(n + 1).padStart(2, "0")}</span>
-      <p className="font-display text-lg leading-snug sm:text-xl">{idea.title}</p>
+      <span className={`font-mono text-sm tabular-nums ${selected ? "text-signal" : "text-ink-soft"}`}>
+        {String(n + 1).padStart(2, "0")}
+      </span>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        title="Use this title in the feed preview and release page"
+        className="text-left font-display text-lg leading-snug decoration-signal underline-offset-4 hover:underline sm:text-xl"
+      >
+        {idea.title}
+      </button>
       <div className="flex gap-1.5">
         <RiffButton loading={state.kind === "loading"} onClick={() => void riff()} />
         <CopyButton text={idea.title} className="opacity-70 group-hover:opacity-100" />
@@ -54,14 +77,42 @@ function TitleRow({ idea, n, request }: { idea: TitleIdea; n: number; request: G
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="text-xs uppercase tracking-[0.14em] text-ink-soft">{idea.angle}</span>
         <LengthMeter length={idea.length} />
+        {selected && (
+          <span className="font-mono text-[11px] uppercase tracking-wider text-signal">Selected</span>
+        )}
+        {edited && (
+          <button
+            type="button"
+            onClick={() => onUse(original)}
+            className="font-mono text-[11px] uppercase tracking-wider text-ink-soft underline underline-offset-4 hover:text-ink"
+          >
+            Revert to original
+          </button>
+        )}
       </div>
-      <RiffList state={state} onRetry={() => void riff()} onClose={close} />
+      <RiffList
+        state={state}
+        current={idea.title}
+        onUse={onUse}
+        onRetry={() => void riff()}
+        onClose={close}
+      />
     </li>
   );
 }
 
-export function Results({ ideas, request }: { ideas: Ideas; request: GenerateInput }) {
+export function Results({ ideas: initial, request }: { ideas: Ideas; request: GenerateInput }) {
   const kind = request.kind;
+  // Titles can be swapped for riffs; everything below reads from this copy.
+  const [titles, setTitles] = useState<readonly TitleIdea[]>(initial.titles);
+  const [selected, setSelected] = useState(0);
+  const ideas = useMemo<Ideas>(() => ({ ...initial, titles: [...titles] }), [initial, titles]);
+
+  function applyTitle(n: number, idea: TitleIdea) {
+    setTitles((prev) => prev.map((t, i) => (i === n ? idea : t)));
+    setSelected(n);
+  }
+
   return (
     <div className="flex flex-col gap-12">
       <section aria-labelledby="titles-h">
@@ -71,15 +122,28 @@ export function Results({ ideas, request }: { ideas: Ideas; request: GenerateInp
           action={<CopyButton text={formatIdeasAsText(ideas)} label="Copy everything" />}
         />
         <ol>
-          {ideas.titles.map((idea, i) => (
-            <TitleRow key={idea.title} idea={idea} n={i} request={request} />
+          {titles.map((idea, i) => (
+            <TitleRow
+              key={i}
+              idea={idea}
+              original={initial.titles[i] ?? idea}
+              n={i}
+              request={request}
+              selected={selected === i}
+              onSelect={() => setSelected(i)}
+              onUse={(next) => applyTitle(i, next)}
+            />
           ))}
         </ol>
+        <p className="mt-3 text-xs text-ink-soft">
+          Click a title to use it in the preview and release page. Riff, then <em>Use</em> a variation
+          to swap it in.
+        </p>
       </section>
 
       <section aria-label="Feed preview" className="rise" style={{ animationDelay: "200ms" }}>
         <SectionHead index="B" title="Feed preview" />
-        <FeedPreview ideas={ideas} kind={kind} />
+        <FeedPreview ideas={ideas} kind={kind} titleIndex={selected} onTitleIndexChange={setSelected} />
       </section>
 
       <section aria-label="Description" className="rise" style={{ animationDelay: "240ms" }}>
@@ -129,7 +193,7 @@ export function Results({ ideas, request }: { ideas: Ideas; request: GenerateInp
           Turn this copy into a one-page site with cover, player, credits and links. The page lives
           entirely in the link, so there&apos;s nothing to host.
         </p>
-        <ReleaseBuilder ideas={ideas} kind={kind} />
+        <ReleaseBuilder ideas={ideas} kind={kind} titleIndex={selected} onTitleIndexChange={setSelected} />
       </section>
     </div>
   );

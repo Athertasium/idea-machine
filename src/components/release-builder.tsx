@@ -27,11 +27,22 @@ function Field({ label, hint, children }: { label: string; hint?: ReactNode; chi
   );
 }
 
-type Result = { kind: "idle" } | { kind: "error"; message: string } | { kind: "ready"; url: string };
+type Result =
+  | { kind: "idle" }
+  | { kind: "error"; message: string }
+  | { kind: "ready"; url: string; title: string };
 
-export function ReleaseBuilder({ ideas, kind }: { ideas: Ideas; kind: Kind }) {
+interface ReleaseBuilderProps {
+  ideas: Ideas;
+  kind: Kind;
+  /** Selected title, shared with the titles list and feed preview. */
+  titleIndex: number;
+  onTitleIndexChange: (index: number) => void;
+}
+
+export function ReleaseBuilder({ ideas, kind, titleIndex, onTitleIndexChange }: ReleaseBuilderProps) {
   const initial = useMemo(() => splitDescription(ideas.description), [ideas.description]);
-  const [title, setTitle] = useState(ideas.titles[0]?.title ?? "");
+  const title = ideas.titles[titleIndex]?.title ?? ideas.titles[0]?.title ?? "";
   const [creator, setCreator] = useState("");
   const [tagline, setTagline] = useState(ideas.thumbnailText[0] ?? "");
   const [media, setMedia] = useState("");
@@ -68,7 +79,7 @@ export function ReleaseBuilder({ ideas, kind }: { ideas: Ideas; kind: Kind }) {
         setResult({ kind: "error", message: "That's too much text for one link. Shorten the description." });
         return;
       }
-      setResult({ kind: "ready", url: `${window.location.origin}/r?d=${encoded}` });
+      setResult({ kind: "ready", url: `${window.location.origin}/r?d=${encoded}`, title });
     } catch (error: unknown) {
       const message =
         error instanceof z.ZodError
@@ -84,9 +95,13 @@ export function ReleaseBuilder({ ideas, kind }: { ideas: Ideas; kind: Kind }) {
     <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-5 rounded-md border border-rule p-4 sm:p-6">
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Title">
-          <select value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass}>
+          <select
+            value={titleIndex}
+            onChange={(e) => onTitleIndexChange(Number(e.target.value))}
+            className={inputClass}
+          >
             {ideas.titles.map((t, i) => (
-              <option key={t.title} value={t.title}>
+              <option key={i} value={i}>
                 {String(i + 1).padStart(2, "0")} · {t.title}
               </option>
             ))}
@@ -164,6 +179,12 @@ export function ReleaseBuilder({ ideas, kind }: { ideas: Ideas; kind: Kind }) {
           </p>
         )}
       </div>
+
+      {result.kind === "ready" && result.title !== title && (
+        <p className="text-sm text-ink-soft">
+          The title changed since you made the link below. Create the page again to include it.
+        </p>
+      )}
 
       {result.kind === "ready" && (
         <div className="rise flex flex-col gap-3 rounded-md bg-paper-raised p-4 shadow-[var(--shadow)] sm:flex-row sm:items-center">

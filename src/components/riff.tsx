@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LIMITS, type ApiResponse, type GenerateInput, type Riffs } from "@/lib/schema";
+import { LIMITS, type ApiResponse, type GenerateInput, type Riffs, type TitleIdea } from "@/lib/schema";
 import { CopyButton } from "./copy-button";
 
 type RiffState =
@@ -55,8 +55,11 @@ export function RiffButton({ loading, onClick }: { loading: boolean; onClick: ()
   );
 }
 
-export function RiffList({ state, onRetry, onClose }: {
+export function RiffList({ state, current, onUse, onRetry, onClose }: {
   state: RiffState;
+  /** The title currently in this slot, so the matching riff shows as in use. */
+  current: string;
+  onUse: (idea: TitleIdea) => void;
   onRetry: () => void;
   onClose: () => void;
 }) {
@@ -95,7 +98,22 @@ export function RiffList({ state, onRetry, onClose }: {
                     </span>
                   </p>
                 </div>
-                <CopyButton text={t.title} />
+                <div className="flex shrink-0 gap-1.5">
+                  {t.title === current ? (
+                    <span className="rounded-full bg-ink px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-paper">
+                      In use
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onUse(t)}
+                      className="rounded-full border border-ink px-3 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors duration-[var(--duration-fast)] hover:bg-ink hover:text-paper"
+                    >
+                      Use
+                    </button>
+                  )}
+                  <CopyButton text={t.title} />
+                </div>
               </li>
             ))}
           </ul>

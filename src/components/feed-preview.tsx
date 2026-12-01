@@ -86,8 +86,15 @@ function Chips<T extends string | number>({
   );
 }
 
-export function FeedPreview({ ideas, kind }: { ideas: Ideas; kind: Kind }) {
-  const [titleIndex, setTitleIndex] = useState(0);
+interface FeedPreviewProps {
+  ideas: Ideas;
+  kind: Kind;
+  /** Selected title, shared with the titles list and release builder. */
+  titleIndex: number;
+  onTitleIndexChange: (index: number) => void;
+}
+
+export function FeedPreview({ ideas, kind, titleIndex, onTitleIndexChange: setTitleIndex }: FeedPreviewProps) {
   const [overlayIndex, setOverlayIndex] = useState(0);
   const [device, setDevice] = useState<Device>("desktop");
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
