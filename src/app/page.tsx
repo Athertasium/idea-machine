@@ -22,7 +22,7 @@ export default function Home() {
       </main>
 
       <footer className="mt-20 flex justify-between border-t border-rule pt-5 font-mono text-[11px] uppercase tracking-[0.18em] text-ink-soft">
-        <span>Written by Claude</span>
+        <span>AI-written drafts</span>
         <span>Check before you publish</span>
       </footer>
     </div>

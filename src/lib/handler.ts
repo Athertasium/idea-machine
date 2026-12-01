@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { ConfigError, generateIdeas, type IdeaModel } from "./generate";
+import { ConfigError, isTimeoutError, ProviderError } from "./errors";
+import { generateIdeas, type IdeaModel } from "./generate";
 import type { RateLimiter } from "./rate-limit";
 import { generateInputSchema, type ApiResponse, type Ideas } from "./schema";
 
@@ -33,16 +34,22 @@ export function clientKey(request: Request): string {
 }
 
 function describeUpstreamError(error: unknown): { message: string; status: number } {
-  if (error instanceof Anthropic.RateLimitError) {
+  const status = error instanceof ProviderError ? error.status : undefined;
+  if (error instanceof Anthropic.RateLimitError || status === 429) {
     return { message: "The AI service is busy. Try again in a moment.", status: 503 };
   }
-  if (error instanceof Anthropic.APIConnectionTimeoutError) {
+  if (error instanceof Anthropic.APIConnectionTimeoutError || isTimeoutError(error)) {
     return { message: "The AI took too long to answer. Try again.", status: 504 };
   }
-  if (error instanceof Anthropic.AuthenticationError || error instanceof ConfigError) {
+  if (
+    error instanceof Anthropic.AuthenticationError ||
+    error instanceof ConfigError ||
+    status === 401 ||
+    status === 403
+  ) {
     return { message: "The service is not available right now.", status: 503 };
   }
-  if (error instanceof Anthropic.APIError) {
+  if (error instanceof Anthropic.APIError || error instanceof ProviderError) {
     return { message: "The AI service returned an error. Try again.", status: 502 };
   }
   return { message: "Something went wrong while writing your ideas. Try again.", status: 500 };

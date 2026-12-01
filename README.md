@@ -1,6 +1,7 @@
 # Idea Machine
 
-Describe a new song or short film, and Idea Machine writes the YouTube copy for it with Claude:
+Describe a new song or short film, and Idea Machine writes the YouTube copy for it with an LLM
+(NVIDIA Nemotron by default, Claude as a fallback):
 
 - **6 titles**, each from a different angle (emotional hook, keyword-led, quote-style, …), with a
   length meter that flags titles YouTube will likely truncate (~60 chars)
@@ -16,7 +17,8 @@ Built for The Moon Devs Studio Tool brief (Track 2: Idea machine).
 
 ```bash
 npm install
-cp .env.example .env.local   # then paste your ANTHROPIC_API_KEY
+cp .env.example .env.local   # then paste your NVIDIA_API_KEY
+npm run smoke                # optional: checks the key against the NVIDIA endpoint
 npm run dev
 ```
 
@@ -24,7 +26,9 @@ Open http://localhost:3000. Tip: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the topic b
 
 | Variable | Required | Default |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | yes | – |
+| `NVIDIA_API_KEY` | one of the two keys | – (get one at build.nvidia.com) |
+| `NVIDIA_MODEL` | no | `nvidia/nemotron-3.5-bolt-e4b` |
+| `ANTHROPIC_API_KEY` | one of the two keys | – (used only if no NVIDIA key) |
 | `ANTHROPIC_MODEL` | no | `claude-sonnet-5-5` |
 
 ## Scripts
@@ -43,13 +47,15 @@ Open http://localhost:3000. Tip: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the topic b
 Browser form ──POST /api/generate {topic, kind, vibe}──▶ Route handler
                                                          ├─ rate limit (10/min per IP)
                                                          ├─ zod-validate input
-                                                         ├─ Claude messages.parse + zod output schema
+                                                         ├─ NVIDIA chat completions (json_schema) or Claude messages.parse
+                                                         ├─ zod-validate the model's JSON
                                                          ├─ normalize: dedupe, cap counts, fix #tags, measure titles
                                                          └─ { success, data, error }
 ```
 
 - The API key stays on the server; the browser only talks to `/api/generate`.
-- Claude returns structured JSON validated by a zod schema, so there's no fragile text parsing.
+- The model is asked for JSON matching a schema, and the reply is validated with zod, so there's
+  no fragile text parsing. Typical response time with Nemotron is about 4–5 s.
 - Topic text is fenced and the system prompt treats it as data, not instructions.
 - Upstream errors are mapped to friendly messages; details are logged server-side only.
 
@@ -59,7 +65,7 @@ the UI, and `src/app/api/generate/route.ts` wires them together.
 ## Deploy (Vercel)
 
 1. Push to GitHub and import the repo in Vercel.
-2. Add `ANTHROPIC_API_KEY` under Project → Settings → Environment Variables.
+2. Add `NVIDIA_API_KEY` under Project → Settings → Environment Variables.
 3. Deploy.
 
 ## What's next
