@@ -32,7 +32,9 @@ results panel: copy buttons per title / description / hashtags, "regenerate"
 - [x] M2 `src/app/api/generate/route.ts` with error handling + simple rate limit
 - [x] M3 UI: form, loading state, results with copy-to-clipboard
 - [x] M4 Tests (vitest): 21 tests, ~95% coverage of `src/lib`
-- [ ] M5 Add API key, test live, deploy to Vercel, record demo, submit form
+- [x] M5a GitHub repo, CI (lint, types, tests, build), Vercel deploy: https://idea-machine-ashen.vercel.app
+- [ ] M5b Record demo, submit form
+- [ ] M6 Go further: feed preview → release page → Discord announce
 
 ## "Go further" ideas
 - Title scoring (hook strength, length for YouTube truncation at ~60 chars)
