@@ -12,6 +12,7 @@
   --shadow: 0 1px 0 oklch(20% 0.012 60 / 0.06), 0 12px 32px -18px oklch(20% 0.012 60 / 0.35);
 
   --duration-fast: 140ms;
+  --duration-normal: 280ms;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 

@@ -16,6 +16,10 @@ Describe a new song or short film, and Idea Machine writes the YouTube copy for 
 - **8–15 hashtags**: lowercase, real search tags (run-on invented compounds are dropped, at most
   one AI tag)
 - **3 thumbnail text lines**
+- **New take** on the description, hashtags or thumbnail text alone, with Undo, so the titles
+  you like stay put
+- **Recent**: the last 10 generations (including riffs and re-rolls) are kept in your browser
+  and reopen with one click. Nothing is stored on a server
 - Copy buttons on everything, plus **Copy everything** as one block
 - **Feed preview**: any title + thumbnail line on a mock video card, desktop or phone, with
   your own cover (stays in the browser), to judge truncation before publishing

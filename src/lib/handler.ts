@@ -4,6 +4,7 @@ import type { StructuredClient } from "./ai";
 import { ConfigError, isTimeoutError, ProviderError } from "./errors";
 import { generateIdeas, generateRiffs } from "./generate";
 import type { RateLimiter } from "./rate-limit";
+import { generateSection, sectionInputSchema, type SectionInput, type SectionPatch } from "./section";
 import {
   generateInputSchema,
   riffInputSchema,
@@ -143,5 +144,14 @@ export function createRiffHandler(deps: HandlerDeps) {
     input: riffInputSchema,
     run: generateRiffs,
     label: "Title riff",
+  });
+}
+
+export function createSectionHandler(deps: HandlerDeps) {
+  return createJsonHandler<SectionInput, SectionPatch>({
+    ...deps,
+    input: sectionInputSchema,
+    run: generateSection,
+    label: "Section re-roll",
   });
 }

@@ -1,19 +1,21 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { formatIdeasAsText } from "@/lib/format";
 import { LIMITS, type GenerateInput, type Ideas, type TitleIdea } from "@/lib/schema";
 import { CopyButton } from "./copy-button";
 import { FeedPreview } from "./feed-preview";
 import { ReleaseBuilder } from "./release-builder";
 import { RiffButton, RiffList, useRiff } from "./riff";
+import { RerollButton, RerollError, useSectionReroll } from "./section-reroll";
 
 function SectionHead({ index, title, action }: { index: string; title: string; action?: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-3 border-b border-ink pb-2">
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2 border-b border-ink pb-2">
       <span className="font-mono text-xs text-signal">{index}</span>
-      <h2 className="font-display text-xl font-medium tracking-tight">{title}</h2>
-      <div className="ml-auto">{action}</div>
+      <h2 className="whitespace-nowrap font-display text-xl font-medium tracking-tight">{title}</h2>
+      {/* Actions wrap under the heading in narrow columns instead of overlapping it. */}
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">{action}</div>
     </div>
   );
 }
@@ -101,17 +103,37 @@ function TitleRow({ idea, original, n, request, selected, onSelect, onUse }: Tit
   );
 }
 
-export function Results({ ideas: initial, request }: { ideas: Ideas; request: GenerateInput }) {
+interface ResultsProps {
+  ideas: Ideas;
+  request: GenerateInput;
+  /** Called with the full, edited copy after every riff swap, re-roll or undo. */
+  onChange?: (ideas: Ideas) => void;
+}
+
+export function Results({ ideas: initial, request, onChange }: ResultsProps) {
   const kind = request.kind;
-  // Titles can be swapped for riffs; everything below reads from this copy.
-  const [titles, setTitles] = useState<readonly TitleIdea[]>(initial.titles);
+  // Riffs and re-rolls edit this copy; everything below reads from it.
+  const [ideas, setIdeas] = useState<Ideas>(initial);
   const [selected, setSelected] = useState(0);
-  const ideas = useMemo<Ideas>(() => ({ ...initial, titles: [...titles] }), [initial, titles]);
+  const titles = ideas.titles;
+  const selectedTitle = titles[selected]?.title ?? titles[0]?.title ?? "";
+
+  function update(patch: Partial<Ideas>) {
+    const next = { ...ideas, ...patch };
+    setIdeas(next);
+    onChange?.(next);
+  }
 
   function applyTitle(n: number, idea: TitleIdea) {
-    setTitles((prev) => prev.map((t, i) => (i === n ? idea : t)));
+    update({ titles: titles.map((t, i) => (i === n ? idea : t)) });
     setSelected(n);
   }
+
+  const rerollArgs = { request, ideas, title: selectedTitle, onApply: update };
+  const description = useSectionReroll({ ...rerollArgs, section: "description" });
+  const hashtags = useSectionReroll({ ...rerollArgs, section: "hashtags" });
+  const thumbnails = useSectionReroll({ ...rerollArgs, section: "thumbnailText" });
+  const busy = (c: { state: { kind: string } }) => c.state.kind === "loading";
 
   return (
     <div className="flex flex-col gap-12">
@@ -147,8 +169,21 @@ export function Results({ ideas: initial, request }: { ideas: Ideas; request: Ge
       </section>
 
       <section aria-label="Description" className="rise" style={{ animationDelay: "240ms" }}>
-        <SectionHead index="C" title="Description" action={<CopyButton text={ideas.description} />} />
-        <p className="mt-4 whitespace-pre-line rounded-md bg-paper-raised p-5 text-[15px] leading-relaxed shadow-[var(--shadow)]">
+        <SectionHead
+          index="C"
+          title="Description"
+          action={
+            <span className="flex items-center gap-1.5">
+              <RerollButton controls={description} label="description" />
+              <CopyButton text={ideas.description} />
+            </span>
+          }
+        />
+        <RerollError controls={description} />
+        <p
+          aria-busy={busy(description)}
+          className={`mt-4 whitespace-pre-line rounded-md bg-paper-raised p-5 text-[15px] leading-relaxed shadow-[var(--shadow)] transition-opacity duration-[var(--duration-normal)] ${busy(description) ? "opacity-40" : ""}`}
+        >
           {ideas.description}
         </p>
       </section>
@@ -158,9 +193,18 @@ export function Results({ ideas: initial, request }: { ideas: Ideas; request: Ge
           <SectionHead
             index="D"
             title="Hashtags"
-            action={<CopyButton text={ideas.hashtags.join(" ")} label="Copy all" />}
+            action={
+              <span className="flex items-center gap-1.5">
+                <RerollButton controls={hashtags} label="hashtags" />
+                <CopyButton text={ideas.hashtags.join(" ")} label="Copy all" />
+              </span>
+            }
           />
-          <ul className="mt-4 flex flex-wrap gap-2">
+          <RerollError controls={hashtags} />
+          <ul
+            aria-busy={busy(hashtags)}
+            className={`mt-4 flex flex-wrap gap-2 transition-opacity duration-[var(--duration-normal)] ${busy(hashtags) ? "opacity-40" : ""}`}
+          >
             {ideas.hashtags.map((tag) => (
               <li key={tag} className="rounded-full border border-rule px-3 py-1 font-mono text-[13px]">
                 {tag}
@@ -171,8 +215,16 @@ export function Results({ ideas: initial, request }: { ideas: Ideas; request: Ge
 
         {ideas.thumbnailText.length > 0 && (
           <section aria-label="Thumbnail text" className="rise" style={{ animationDelay: "400ms" }}>
-            <SectionHead index="E" title="Thumbnail text" />
-            <ul className="mt-4 flex flex-col gap-2">
+            <SectionHead
+              index="E"
+              title="Thumbnail text"
+              action={<RerollButton controls={thumbnails} label="thumbnail text" />}
+            />
+            <RerollError controls={thumbnails} />
+            <ul
+              aria-busy={busy(thumbnails)}
+              className={`mt-4 flex flex-col gap-2 transition-opacity duration-[var(--duration-normal)] ${busy(thumbnails) ? "opacity-40" : ""}`}
+            >
               {ideas.thumbnailText.map((line) => (
                 <li
                   key={line}

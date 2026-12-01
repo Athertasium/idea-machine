@@ -11,7 +11,10 @@ import {
   type Kind,
   type Language,
 } from "@/lib/schema";
+import { addEntry, removeEntry, updateEntry, type HistoryEntry } from "@/lib/history";
+import { HistoryList } from "./history-list";
 import { Results, ResultsSkeleton } from "./results";
+import { clearHistory, useHistory, writeHistory } from "./use-history";
 
 const EXAMPLES: ReadonlyArray<{ kind: Kind; topic: string; vibe: string }> = [
   { kind: "song", topic: "A synthwave track about driving home at 3am after a breakup", vibe: "melancholic synthwave" },
@@ -51,6 +54,8 @@ export function IdeaMachine() {
   const [language, setLanguage] = useState<Language>("en");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const resultsRef = useRef<HTMLDivElement>(null);
+  const history = useHistory();
+  const activeId = status.kind === "done" ? status.id : null;
 
   const trimmed = topic.trim();
   const canSubmit = trimmed.length >= LIMITS.topicMin && status.kind !== "loading";
@@ -64,10 +69,23 @@ export function IdeaMachine() {
     try {
       const request: GenerateInput = { topic: trimmed, kind, vibe: vibe.trim(), language };
       const ideas = await requestIdeas(request);
-      setStatus({ kind: "done", ideas, request, id: Date.now() });
+      const id = Date.now();
+      setStatus({ kind: "done", ideas, request, id });
+      writeHistory((h) => addEntry(h, { id, createdAt: id, request, ideas }));
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Something went wrong.";
       setStatus({ kind: "error", message });
+    }
+  }
+
+  function openEntry(entry: HistoryEntry) {
+    setKind(entry.request.kind);
+    setTopic(entry.request.topic);
+    setVibe(entry.request.vibe);
+    setLanguage(entry.request.language);
+    setStatus({ kind: "done", ideas: entry.ideas, request: entry.request, id: entry.id });
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
 
@@ -85,7 +103,11 @@ export function IdeaMachine() {
 
   return (
     <div className="grid gap-12 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-16">
-      <form onSubmit={onSubmit} className="flex flex-col gap-7 lg:sticky lg:top-10 lg:self-start">
+      {/* Sticky on wide screens, capped to the viewport so Recent stays reachable; px/-mx keeps focus rings unclipped. */}
+      <form
+        onSubmit={onSubmit}
+        className="flex flex-col gap-7 lg:sticky lg:top-10 lg:-mx-2 lg:max-h-[calc(100dvh-5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:px-2 lg:pb-4"
+      >
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 font-mono text-xs uppercase tracking-[0.18em] text-ink-soft">Release type</legend>
           <div role="radiogroup" className="grid grid-cols-2 rounded-full border border-ink p-1">
@@ -200,6 +222,14 @@ export function IdeaMachine() {
             ))}
           </ul>
         </div>
+
+        <HistoryList
+          entries={history}
+          activeId={activeId}
+          onOpen={openEntry}
+          onRemove={(id) => writeHistory((h) => removeEntry(h, id))}
+          onClear={clearHistory}
+        />
       </form>
 
       <div ref={resultsRef} className="min-w-0 scroll-mt-6">
@@ -222,7 +252,12 @@ export function IdeaMachine() {
           </div>
         )}
         {status.kind === "done" && (
-          <Results key={status.id} ideas={status.ideas} request={status.request} />
+          <Results
+            key={status.id}
+            ideas={status.ideas}
+            request={status.request}
+            onChange={(ideas) => writeHistory((h) => updateEntry(h, status.id, ideas))}
+          />
         )}
       </div>
     </div>
