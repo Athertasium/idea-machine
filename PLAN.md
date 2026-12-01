@@ -34,7 +34,9 @@ results panel: copy buttons per title / description / hashtags, "regenerate"
 - [x] M4 Tests (vitest): 21 tests, ~95% coverage of `src/lib`
 - [x] M5a GitHub repo, CI (lint, types, tests, build), Vercel deploy: https://idea-machine-ashen.vercel.app
 - [ ] M5b Record demo, submit form
-- [ ] M6 Go further: feed preview → release page → Discord announce
+- [x] M6a Feed preview (desktop/mobile card, local cover)
+- [x] M6b Release page at /r (link-encoded, embeds, credits, OG tags)
+- [ ] M6c Discord announce
 
 ## "Go further" ideas
 - Title scoring (hook strength, length for YouTube truncation at ~60 chars)

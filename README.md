@@ -14,6 +14,11 @@ Describe a new song or short film, and Idea Machine writes the YouTube copy for 
 - **8–15 hashtags**, cleaned up and de-duplicated
 - **3 thumbnail text lines**
 - Copy buttons on everything, plus **Copy everything** as one block
+- **Feed preview**: any title + thumbnail line on a mock video card, desktop or phone, with
+  your own cover (stays in the browser), to judge truncation before publishing
+- **Release page**: turn the copy into a shareable one-page site (cover, YouTube / Vimeo /
+  Spotify / SoundCloud player, credits, links) at `/r?d=…`. The whole page is compressed into
+  the link, so there is nothing to host and no database
 
 Built for The Moon Devs Studio Tool brief (Track 2: Idea machine).
 
@@ -64,9 +69,13 @@ Browser form ──POST /api/generate {topic, kind, vibe}──▶ Route handler
   no fragile text parsing. Typical response time with Nemotron is about 4–5 s.
 - Topic text is fenced and the system prompt treats it as data, not instructions.
 - Upstream errors are mapped to friendly messages; details are logged server-side only.
+- Release links are untrusted input: they're size-capped, decompressed with a byte limit and
+  validated with zod. Players are built only from IDs parsed out of known hosts, links must be
+  http(s), and covers must be https.
 
-Code map: `src/lib` holds the logic (schema, prompt, normalize, rate limit, handler), `src/components`
-the UI, and `src/app/api/generate/route.ts` wires them together.
+Code map: `src/lib` holds the logic (schema, prompt, normalize, rate limit, handler, release
+codec), `src/components` the UI, `src/app/api/generate/route.ts` the API and `src/app/r/page.tsx`
+the release page.
 
 ## Deploy (Vercel)
 

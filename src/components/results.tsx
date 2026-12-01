@@ -3,6 +3,7 @@ import { formatIdeasAsText } from "@/lib/format";
 import { LIMITS, type Ideas, type Kind, type TitleIdea } from "@/lib/schema";
 import { CopyButton } from "./copy-button";
 import { FeedPreview } from "./feed-preview";
+import { ReleaseBuilder } from "./release-builder";
 
 function SectionHead({ index, title, action }: { index: string; title: string; action?: ReactNode }) {
   return (
@@ -112,6 +113,15 @@ export function Results({ ideas, kind }: { ideas: Ideas; kind: Kind }) {
           </section>
         )}
       </div>
+
+      <section aria-label="Release page" className="rise" style={{ animationDelay: "480ms" }}>
+        <SectionHead index="F" title="Release page" />
+        <p className="mt-3 text-sm text-ink-soft">
+          Turn this copy into a one-page site with cover, player, credits and links. The page lives
+          entirely in the link, so there&apos;s nothing to host.
+        </p>
+        <ReleaseBuilder ideas={ideas} kind={kind} />
+      </section>
     </div>
   );
 }

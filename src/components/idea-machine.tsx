@@ -207,6 +207,7 @@ function EmptyState() {
         <li><span className="text-signal">C</span> Description</li>
         <li><span className="text-signal">D</span> Hashtags</li>
         <li><span className="text-signal">E</span> Thumbnail text</li>
+        <li><span className="text-signal">F</span> Release page</li>
       </ol>
     </div>
   );
