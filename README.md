@@ -9,9 +9,12 @@ Describe a new song or short film, and Idea Machine writes the YouTube copy for 
 
 - **6 titles**, each from a different angle (emotional hook, keyword-led, quote-style, …), with a
   length meter that flags titles YouTube will likely truncate (~60 chars)
+- **Riff on any title**: 5 close variations of the one you liked, as many rounds as you want
+- **English, Hindi or Hinglish** output
 - **A description**: preview lines that work above "…more", a short paragraph, a credits block
   with `[placeholders]`, and a subscribe line
-- **8–15 hashtags**, cleaned up and de-duplicated
+- **8–15 hashtags**: lowercase, real search tags (run-on invented compounds are dropped, at most
+  one AI tag)
 - **3 thumbnail text lines**
 - Copy buttons on everything, plus **Copy everything** as one block
 - **Feed preview**: any title + thumbnail line on a mock video card, desktop or phone, with
@@ -86,6 +89,7 @@ the release page.
 ## What's next
 
 - Stream results so titles appear while the description is still being written
-- Language selector and tone presets (cinematic, lo-fi, hype)
-- History saved in localStorage, plus "more like this" on a single title
+- Tone presets (cinematic, lo-fi, hype) and a hashtag spell-check pass
+- History saved in localStorage
+- Announce a release page to the studio's Discord (kept out on purpose to keep the tool focused)
 - Chapter/timestamp template for longer films

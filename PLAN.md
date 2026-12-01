@@ -36,7 +36,8 @@ results panel: copy buttons per title / description / hashtags, "regenerate"
 - [ ] M5b Record demo, submit form
 - [x] M6a Feed preview (desktop/mobile card, local cover)
 - [x] M6b Release page at /r (link-encoded, embeds, credits, OG tags)
-- [ ] M6c Discord announce
+- [x] M7 Quality pass: hashtag rules + cleanup, title examples, riff on a title, EN/HI/Hinglish
+- [ ] Discord announce: deliberately left out to keep the tool focused (listed under "what's next")
 
 ## "Go further" ideas
 - Title scoring (hook strength, length for YouTube truncation at ~60 chars)

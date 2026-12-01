@@ -1,4 +1,10 @@
-import { LIMITS, type Ideas, type ModelOutput, type TitleIdea } from "./schema";
+import { LIMITS, type Ideas, type ModelOutput, type RiffOutput, type Riffs, type TitleIdea } from "./schema";
+
+/** Real search tags are short; long run-on compounds are almost always invented. */
+const HASHTAG_MAX_CHARS = 24;
+/** #ai, #aiart, #aigeneratedmusic… but not real words like #air or #aisle. */
+const AI_TAG =
+  /^#(?:ai|artificialintelligence|ai(?:art|music|video|film|generated|animation|artist|cinema|movie|song|visual|created|made)\w*)$/;
 
 function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] {
   const seen = new Set<string>();
@@ -11,9 +17,22 @@ function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] {
 }
 
 export function toHashtag(raw: string): string {
-  const body = raw.trim().replace(/^#+/, "").replace(/[^\p{L}\p{M}\p{N}_]/gu, "");
+  const body = raw
+    .trim()
+    .replace(/^#+/, "")
+    .replace(/[^\p{L}\p{M}\p{N}_]/gu, "")
+    .toLocaleLowerCase("en");
   // YouTube ignores hashtags made only of digits (e.g. #2024).
-  return body && !/^\d+$/.test(body) ? `#${body}` : "";
+  if (!body || /^\d+$/.test(body) || [...body].length > HASHTAG_MAX_CHARS) return "";
+  return `#${body}`;
+}
+
+/** Normalise, dedupe, keep at most one AI tag, and cap the count. */
+export function cleanHashtags(raw: readonly string[]): string[] {
+  let aiTags = 0;
+  return uniqueBy(raw.map(toHashtag), (h) => h)
+    .filter((tag) => !AI_TAG.test(tag) || aiTags++ === 0)
+    .slice(0, LIMITS.hashtagMax);
 }
 
 function toTitleIdea(raw: { title: string; angle: string }): TitleIdea {
@@ -36,10 +55,7 @@ export function normalizeIdeas(output: ModelOutput): Ideas {
     LIMITS.titleCount,
   );
 
-  const hashtags = uniqueBy(output.hashtags.map(toHashtag), (h) => h.toLowerCase()).slice(
-    0,
-    LIMITS.hashtagMax,
-  );
+  const hashtags = cleanHashtags(output.hashtags);
 
   const thumbnailText = uniqueBy(
     output.thumbnailText.map((t) => t.trim()),
@@ -53,4 +69,16 @@ export function normalizeIdeas(output: ModelOutput): Ideas {
   }
 
   return { titles, description, hashtags, thumbnailText };
+}
+
+/** Dedupe riffs, drop any that just repeat the original, and cap the count. */
+export function normalizeRiffs(output: RiffOutput, original: string): Riffs {
+  const originalKey = original.trim().toLowerCase();
+  const titles = uniqueBy(output.titles.map(toTitleIdea), (t) => t.title.toLowerCase())
+    .filter((t) => t.title.toLowerCase() !== originalKey)
+    .slice(0, LIMITS.riffCount);
+  if (titles.length === 0) {
+    throw new Error("The model returned no usable variations.");
+  }
+  return { titles };
 }

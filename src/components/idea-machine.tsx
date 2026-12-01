@@ -1,7 +1,16 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { KINDS, LIMITS, type ApiResponse, type Ideas, type Kind } from "@/lib/schema";
+import {
+  KINDS,
+  LANGUAGES,
+  LIMITS,
+  type ApiResponse,
+  type GenerateInput,
+  type Ideas,
+  type Kind,
+  type Language,
+} from "@/lib/schema";
 import { Results, ResultsSkeleton } from "./results";
 
 const EXAMPLES: ReadonlyArray<{ kind: Kind; topic: string; vibe: string }> = [
@@ -11,14 +20,15 @@ const EXAMPLES: ReadonlyArray<{ kind: Kind; topic: string; vibe: string }> = [
 ];
 
 const KIND_LABEL: Record<Kind, string> = { song: "Song", film: "Short film" };
+const LANGUAGE_LABEL: Record<Language, string> = { en: "English", hi: "हिंदी", hinglish: "Hinglish" };
 
 type Status =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "done"; ideas: Ideas; releaseKind: Kind; id: number };
+  | { kind: "done"; ideas: Ideas; request: GenerateInput; id: number };
 
-async function requestIdeas(payload: { topic: string; kind: Kind; vibe: string }): Promise<Ideas> {
+async function requestIdeas(payload: GenerateInput): Promise<Ideas> {
   const res = await fetch("/api/generate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -38,6 +48,7 @@ export function IdeaMachine() {
   const [topic, setTopic] = useState("");
   const [kind, setKind] = useState<Kind>("song");
   const [vibe, setVibe] = useState("");
+  const [language, setLanguage] = useState<Language>("en");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const resultsRef = useRef<HTMLDivElement>(null);
 
@@ -51,8 +62,9 @@ export function IdeaMachine() {
       resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     try {
-      const ideas = await requestIdeas({ topic: trimmed, kind, vibe: vibe.trim() });
-      setStatus({ kind: "done", ideas, releaseKind: kind, id: Date.now() });
+      const request: GenerateInput = { topic: trimmed, kind, vibe: vibe.trim(), language };
+      const ideas = await requestIdeas(request);
+      setStatus({ kind: "done", ideas, request, id: Date.now() });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Something went wrong.";
       setStatus({ kind: "error", message });
@@ -130,6 +142,32 @@ export function IdeaMachine() {
           />
         </label>
 
+        <fieldset className="flex items-center justify-between gap-4">
+          <legend className="sr-only">Language</legend>
+          <span aria-hidden className="font-mono text-xs uppercase tracking-[0.18em] text-ink-soft">
+            Language
+          </span>
+          <div role="radiogroup" aria-label="Language" className="flex gap-1">
+            {LANGUAGES.map((l) => (
+              <button
+                key={l}
+                type="button"
+                role="radio"
+                aria-checked={language === l}
+                onClick={() => setLanguage(l)}
+                lang={l === "hi" ? "hi" : undefined}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ${
+                  language === l
+                    ? "border-ink bg-ink text-paper"
+                    : "border-rule text-ink-soft hover:border-ink hover:text-ink"
+                }`}
+              >
+                {LANGUAGE_LABEL[l]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         <div className="flex flex-col gap-3">
           <button
             type="submit"
@@ -184,7 +222,7 @@ export function IdeaMachine() {
           </div>
         )}
         {status.kind === "done" && (
-          <Results key={status.id} ideas={status.ideas} kind={status.releaseKind} />
+          <Results key={status.id} ideas={status.ideas} request={status.request} />
         )}
       </div>
     </div>

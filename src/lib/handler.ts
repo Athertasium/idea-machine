@@ -1,19 +1,35 @@
 import Anthropic from "@anthropic-ai/sdk";
+import type * as z from "zod/v4";
+import type { StructuredClient } from "./ai";
 import { ConfigError, isTimeoutError, ProviderError } from "./errors";
-import { generateIdeas, type IdeaModel } from "./generate";
+import { generateIdeas, generateRiffs } from "./generate";
 import type { RateLimiter } from "./rate-limit";
-import { generateInputSchema, type ApiResponse, type Ideas } from "./schema";
+import {
+  generateInputSchema,
+  riffInputSchema,
+  type ApiResponse,
+  type GenerateInput,
+  type Ideas,
+  type RiffInput,
+  type Riffs,
+} from "./schema";
 
 /** Real payloads are well under 1 KB; anything bigger is not from our form. */
 export const MAX_BODY_BYTES = 4096;
 
 interface HandlerDeps {
-  getModel: () => IdeaModel;
+  getClient: () => StructuredClient;
   limiter: RateLimiter;
   logError?: (message: string, error: unknown) => void;
 }
 
-function json(body: ApiResponse<Ideas>, status: number, headers?: HeadersInit): Response {
+interface JsonHandlerConfig<I, O> extends HandlerDeps {
+  input: z.ZodType<I>;
+  run: (input: I, client: StructuredClient) => Promise<O>;
+  label: string;
+}
+
+function json<T>(body: ApiResponse<T>, status: number, headers?: HeadersInit): Response {
   return Response.json(body, { status, headers });
 }
 
@@ -71,8 +87,18 @@ async function readJson(request: Request): Promise<{ ok: true; body: unknown } |
   }
 }
 
-/** Framework-free POST handler so it can be unit tested without Next. */
-export function createGenerateHandler({ getModel, limiter, logError = () => {} }: HandlerDeps) {
+/**
+ * Framework-free POST handler: rate limit → size-capped JSON → zod → run →
+ * { success, data, error }. Shared by every AI route so they behave the same.
+ */
+export function createJsonHandler<I, O>({
+  input,
+  run,
+  label,
+  getClient,
+  limiter,
+  logError = () => {},
+}: JsonHandlerConfig<I, O>) {
   return async function handle(request: Request): Promise<Response> {
     const limit = limiter.check(clientKey(request));
     if (!limit.allowed) {
@@ -86,18 +112,36 @@ export function createGenerateHandler({ getModel, limiter, logError = () => {} }
     const read = await readJson(request);
     if (!read.ok) return read.res;
 
-    const parsed = generateInputSchema.safeParse(read.body);
+    const parsed = input.safeParse(read.body);
     if (!parsed.success) {
       return fail(parsed.error.issues[0]?.message ?? "Invalid input.", 400);
     }
 
     try {
-      const ideas = await generateIdeas(parsed.data, getModel());
-      return json({ success: true, data: ideas, error: null }, 200);
+      const data = await run(parsed.data, getClient());
+      return json<O>({ success: true, data, error: null }, 200);
     } catch (error: unknown) {
-      logError("Idea generation failed", error);
+      logError(`${label} failed`, error);
       const { message, status } = describeUpstreamError(error);
       return fail(message, status);
     }
   };
+}
+
+export function createGenerateHandler(deps: HandlerDeps) {
+  return createJsonHandler<GenerateInput, Ideas>({
+    ...deps,
+    input: generateInputSchema,
+    run: generateIdeas,
+    label: "Idea generation",
+  });
+}
+
+export function createRiffHandler(deps: HandlerDeps) {
+  return createJsonHandler<RiffInput, Riffs>({
+    ...deps,
+    input: riffInputSchema,
+    run: generateRiffs,
+    label: "Title riff",
+  });
 }

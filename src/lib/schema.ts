@@ -3,6 +3,9 @@ import * as z from "zod/v4";
 export const KINDS = ["song", "film"] as const;
 export type Kind = (typeof KINDS)[number];
 
+export const LANGUAGES = ["en", "hi", "hinglish"] as const;
+export type Language = (typeof LANGUAGES)[number];
+
 export const LIMITS = {
   topicMin: 3,
   topicMax: 300,
@@ -11,6 +14,7 @@ export const LIMITS = {
   hashtagMin: 8,
   hashtagMax: 15,
   thumbnailCount: 3,
+  riffCount: 5,
   /** YouTube truncates titles in most surfaces at roughly this length. */
   titleSoftMax: 60,
   titleHardMax: 100,
@@ -31,8 +35,15 @@ export const generateInputSchema = z.object({
     .max(LIMITS.vibeMax, `Keep the vibe under ${LIMITS.vibeMax} characters.`)
     .optional()
     .default(""),
+  language: z.enum(LANGUAGES).optional().default("en"),
 });
 export type GenerateInput = z.infer<typeof generateInputSchema>;
+
+/** POST /api/riff: the original request plus the title to riff on. */
+export const riffInputSchema = generateInputSchema.extend({
+  title: z.string().trim().min(1, "Pick a title to riff on.").max(LIMITS.titleHardMax),
+});
+export type RiffInput = z.infer<typeof riffInputSchema>;
 
 /**
  * Shape we ask the model for. Kept deliberately loose (no counts or lengths)
@@ -52,6 +63,11 @@ export const modelOutputSchema = z.object({
 });
 export type ModelOutput = z.infer<typeof modelOutputSchema>;
 
+export const riffOutputSchema = z.object({
+  titles: z.array(z.object({ title: z.string(), angle: z.string() })),
+});
+export type RiffOutput = z.infer<typeof riffOutputSchema>;
+
 export interface TitleIdea {
   title: string;
   angle: string;
@@ -64,6 +80,10 @@ export interface Ideas {
   description: string;
   hashtags: string[];
   thumbnailText: string[];
+}
+
+export interface Riffs {
+  titles: TitleIdea[];
 }
 
 export type ApiResponse<T> =

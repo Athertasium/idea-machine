@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { ConfigError, isTimeoutError, ProviderError } from "./errors";
-import { createDefaultModel } from "./generate";
+import { createDefaultClient } from "./generate";
 import { createGenerateHandler } from "./handler";
-import { createNvidiaModel, extractJson, NVIDIA_URL, parseCompletion } from "./nvidia";
+import { createNvidiaClient, extractJson, NVIDIA_URL, parseCompletion } from "./nvidia";
 import { createRateLimiter } from "./rate-limit";
+import { modelOutputSchema } from "./schema";
 
 const output = {
   titles: [{ title: "Rain on Tin Roofs", angle: "Imagery" }],
@@ -14,6 +15,13 @@ const output = {
 
 const completion = (content: string | null) => ({ choices: [{ message: { content } }] });
 const input = { topic: "rainy lo-fi", kind: "song" as const, vibe: "" };
+const request = {
+  name: "youtube_ideas",
+  system: "SYSTEM",
+  user: "<topic>rainy lo-fi</topic>",
+  schema: modelOutputSchema,
+  temperature: 0.5,
+};
 
 function fakeFetch(body: unknown, status = 200) {
   return vi.fn<typeof fetch>().mockResolvedValue(
@@ -34,23 +42,23 @@ describe("extractJson", () => {
 
 describe("parseCompletion", () => {
   it("returns validated output or null", () => {
-    expect(parseCompletion(completion(JSON.stringify(output)))).toEqual(output);
-    expect(parseCompletion(completion('{"titles": "wrong"}'))).toBeNull();
-    expect(parseCompletion(completion(null))).toBeNull();
-    expect(parseCompletion({ choices: [] })).toBeNull();
-    expect(parseCompletion("garbage")).toBeNull();
+    expect(parseCompletion(completion(JSON.stringify(output)), modelOutputSchema)).toEqual(output);
+    expect(parseCompletion(completion('{"titles": "wrong"}'), modelOutputSchema)).toBeNull();
+    expect(parseCompletion(completion(null), modelOutputSchema)).toBeNull();
+    expect(parseCompletion({ choices: [] }, modelOutputSchema)).toBeNull();
+    expect(parseCompletion("garbage", modelOutputSchema)).toBeNull();
   });
 });
 
-describe("createNvidiaModel", () => {
+describe("createNvidiaClient", () => {
   it("requires a key", () => {
-    expect(() => createNvidiaModel("")).toThrow(ConfigError);
+    expect(() => createNvidiaClient("")).toThrow(ConfigError);
   });
 
   it("sends a structured-output request and parses the reply", async () => {
     const fetchImpl = fakeFetch(completion(JSON.stringify(output)));
-    const model = createNvidiaModel("test-key", "some/model", fetchImpl);
-    await expect(model(input)).resolves.toEqual(output);
+    const client = createNvidiaClient("test-key", "some/model", fetchImpl);
+    await expect(client(request)).resolves.toEqual(output);
 
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(url).toBe(NVIDIA_URL);
@@ -58,14 +66,20 @@ describe("createNvidiaModel", () => {
     const body = JSON.parse(String(init?.body));
     expect(body.model).toBe("some/model");
     expect(body.stream).toBe(false);
+    expect(body.temperature).toBe(0.5);
+    expect(body.max_tokens).toBe(2048);
     expect(body.response_format.type).toBe("json_schema");
+    expect(body.response_format.json_schema.name).toBe("youtube_ideas");
     expect(body.response_format.json_schema.schema.required).toContain("titles");
-    expect(body.messages[1].content).toContain("<topic>rainy lo-fi</topic>");
+    expect(body.messages).toEqual([
+      { role: "system", content: "SYSTEM" },
+      { role: "user", content: "<topic>rainy lo-fi</topic>" },
+    ]);
   });
 
   it("throws ProviderError with the HTTP status on failure", async () => {
-    const model = createNvidiaModel("k", undefined, fakeFetch("Unauthorized", 401));
-    await expect(model(input)).rejects.toMatchObject({ name: "ProviderError", status: 401 });
+    const client = createNvidiaClient("k", undefined, fakeFetch("Unauthorized", 401));
+    await expect(client(request)).rejects.toMatchObject({ name: "ProviderError", status: 401 });
   });
 });
 
@@ -77,7 +91,7 @@ describe("handler maps NVIDIA failures", () => {
     [Object.assign(new Error("t"), { name: "TimeoutError" }), 504],
   ])("%s -> %i", async (error, status) => {
     const handle = createGenerateHandler({
-      getModel: () => vi.fn().mockRejectedValue(error),
+      getClient: () => vi.fn().mockRejectedValue(error),
       limiter: createRateLimiter(10, 1000),
     });
     const res = await handle(
@@ -93,10 +107,10 @@ describe("handler maps NVIDIA failures", () => {
   });
 });
 
-describe("createDefaultModel", () => {
+describe("createDefaultClient", () => {
   it("prefers NVIDIA, falls back to Claude, else throws", () => {
-    expect(typeof createDefaultModel({ NVIDIA_API_KEY: "n" })).toBe("function");
-    expect(typeof createDefaultModel({ ANTHROPIC_API_KEY: "a" })).toBe("function");
-    expect(() => createDefaultModel({})).toThrow(ConfigError);
+    expect(typeof createDefaultClient({ NVIDIA_API_KEY: "n" })).toBe("function");
+    expect(typeof createDefaultClient({ ANTHROPIC_API_KEY: "a" })).toBe("function");
+    expect(() => createDefaultClient({})).toThrow(ConfigError);
   });
 });

@@ -1,9 +1,12 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { formatIdeasAsText } from "@/lib/format";
-import { LIMITS, type Ideas, type Kind, type TitleIdea } from "@/lib/schema";
+import { LIMITS, type GenerateInput, type Ideas, type TitleIdea } from "@/lib/schema";
 import { CopyButton } from "./copy-button";
 import { FeedPreview } from "./feed-preview";
 import { ReleaseBuilder } from "./release-builder";
+import { RiffButton, RiffList, useRiff } from "./riff";
 
 function SectionHead({ index, title, action }: { index: string; title: string; action?: ReactNode }) {
   return (
@@ -34,7 +37,8 @@ function LengthMeter({ length }: { length: number }) {
   );
 }
 
-function TitleRow({ idea, n }: { idea: TitleIdea; n: number }) {
+function TitleRow({ idea, n, request }: { idea: TitleIdea; n: number; request: GenerateInput }) {
+  const { state, riff, close } = useRiff(request, idea.title);
   return (
     <li
       className="rise group grid grid-cols-[2rem_1fr_auto] items-start gap-x-3 gap-y-1 border-b border-rule py-4 last:border-b-0"
@@ -42,17 +46,22 @@ function TitleRow({ idea, n }: { idea: TitleIdea; n: number }) {
     >
       <span className="font-mono text-sm text-ink-soft tabular-nums">{String(n + 1).padStart(2, "0")}</span>
       <p className="font-display text-lg leading-snug sm:text-xl">{idea.title}</p>
-      <CopyButton text={idea.title} className="opacity-70 group-hover:opacity-100" />
+      <div className="flex gap-1.5">
+        <RiffButton loading={state.kind === "loading"} onClick={() => void riff()} />
+        <CopyButton text={idea.title} className="opacity-70 group-hover:opacity-100" />
+      </div>
       <span />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="text-xs uppercase tracking-[0.14em] text-ink-soft">{idea.angle}</span>
         <LengthMeter length={idea.length} />
       </div>
+      <RiffList state={state} onRetry={() => void riff()} onClose={close} />
     </li>
   );
 }
 
-export function Results({ ideas, kind }: { ideas: Ideas; kind: Kind }) {
+export function Results({ ideas, request }: { ideas: Ideas; request: GenerateInput }) {
+  const kind = request.kind;
   return (
     <div className="flex flex-col gap-12">
       <section aria-labelledby="titles-h">
@@ -63,7 +72,7 @@ export function Results({ ideas, kind }: { ideas: Ideas; kind: Kind }) {
         />
         <ol>
           {ideas.titles.map((idea, i) => (
-            <TitleRow key={idea.title} idea={idea} n={i} />
+            <TitleRow key={idea.title} idea={idea} n={i} request={request} />
           ))}
         </ol>
       </section>
